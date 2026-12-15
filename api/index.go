@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"codeberg.org/readeck/go-readability/v2"
+	"github.com/lucasew/readability-web/internal/ssrf"
 	"github.com/mattn/godown"
 	"golang.org/x/net/html"
 )
@@ -32,13 +33,11 @@ const (
 	maxRedirects      = 5
 	httpClientTimeout = 10 * time.Second
 	maxBodySize       = int64(2 * 1024 * 1024) // 2 MiB
-	dialerTimeout     = 30 * time.Second
-	dialerKeepAlive   = 30 * time.Second
 	handlerTimeout    = 5 * time.Second
 )
 
 // Package-level sentinel errors for URL validation and fetch policy.
-// Callers can use errors.Is without string matching (same pattern as ErrPrivateNetwork).
+// Callers can use errors.Is without string matching (same pattern as ssrf.ErrPrivateNetwork).
 var (
 	ErrEmptyURL             = errors.New("url parameter is empty")
 	ErrUnsupportedScheme    = errors.New("unsupported URL scheme")
@@ -89,7 +88,7 @@ var (
 	// httpClient used for fetching remote articles with timeouts and redirect policy
 	httpClient = &http.Client{
 		Transport: &http.Transport{
-			DialContext: newSafeDialer().DialContext,
+			DialContext: ssrf.NewSafeDialer().DialContext,
 		},
 		Timeout: httpClientTimeout,
 		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
