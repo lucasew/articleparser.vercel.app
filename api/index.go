@@ -24,9 +24,10 @@ import (
 	"time"
 
 	"codeberg.org/readeck/go-readability/v2"
-	"github.com/lucasew/readability-web/internal/ssrf"
 	"github.com/mattn/godown"
 	"golang.org/x/net/html"
+
+	"github.com/lucasew/readability-web/pkg/ssrf"
 )
 
 const (
