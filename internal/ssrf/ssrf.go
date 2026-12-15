@@ -1,9 +1,15 @@
-package handler
+package ssrf
 
 import (
 	"errors"
 	"net"
 	"syscall"
+	"time"
+)
+
+const (
+	dialerTimeout   = 30 * time.Second
+	dialerKeepAlive = 30 * time.Second
 )
 
 // ErrPrivateNetwork is returned by the SSRF dial Control when the resolved
@@ -26,13 +32,13 @@ var forbiddenIPv4Nets = []net.IPNet{
 	{IP: net.IPv4(192, 0, 0, 0), Mask: net.CIDRMask(24, 32)},
 }
 
-// isForbiddenDialIP reports whether connecting to ip would be an SSRF risk.
+// IsForbiddenDialIP reports whether connecting to ip would be an SSRF risk.
 //
 // Go's Dialer.Control is invoked with the concrete dial target (IP:port) after
 // DNS resolution. We parse that IP (fail closed if it is not an IP) and reject:
 // non-global-unicast, RFC1918/ULA private, and common special-use ranges that
 // IsPrivate does not cover (notably CGNAT 100.64.0.0/10).
-func isForbiddenDialIP(ip net.IP) bool {
+func IsForbiddenDialIP(ip net.IP) bool {
 	if ip == nil {
 		return true
 	}
@@ -54,7 +60,7 @@ func isForbiddenDialIP(ip net.IP) bool {
 }
 
 /**
- * newSafeDialer creates a custom net.Dialer that prevents Server-Side Request Forgery (SSRF).
+ * NewSafeDialer creates a custom net.Dialer that prevents Server-Side Request Forgery (SSRF).
  *
  * It validates the concrete dial IP (post-DNS) before connecting, ensuring it is not:
  * - Private / ULA (RFC 1918, RFC 4193)
@@ -65,7 +71,7 @@ func isForbiddenDialIP(ip net.IP) bool {
  * Validation runs after DNS resolution and before the socket connects, so DNS
  * rebinding cannot swap a public A record for a private IP after the check.
  */
-func newSafeDialer() *net.Dialer {
+func NewSafeDialer() *net.Dialer {
 	return &net.Dialer{
 		Timeout:   dialerTimeout,
 		KeepAlive: dialerKeepAlive,
@@ -77,7 +83,7 @@ func newSafeDialer() *net.Dialer {
 			// Dialer.Control receives the resolved dial target as IP:port (not a hostname).
 			// ParseIP fail-closed avoids a second DNS lookup that could diverge.
 			ip := net.ParseIP(host)
-			if isForbiddenDialIP(ip) {
+			if IsForbiddenDialIP(ip) {
 				return ErrPrivateNetwork
 			}
 			return nil

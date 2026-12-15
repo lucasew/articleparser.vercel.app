@@ -1,4 +1,4 @@
-package handler
+package ssrf
 
 import (
 	"errors"
@@ -51,20 +51,25 @@ func TestIsForbiddenDialIP(t *testing.T) {
 				t.Fatalf("ParseIP(%q) returned nil", tt.ip)
 			}
 		}
-		got := isForbiddenDialIP(ip)
+		got := IsForbiddenDialIP(ip)
 		if got != tt.blocked {
-			t.Errorf("isForbiddenDialIP(%q) = %v; want %v", tt.ip, got, tt.blocked)
+			t.Errorf("IsForbiddenDialIP(%q) = %v; want %v", tt.ip, got, tt.blocked)
 		}
 	}
 }
 
 func assertPrivateNetworkRefused(t *testing.T, rawURL string) {
 	t.Helper()
+	client := &http.Client{
+		Transport: &http.Transport{
+			DialContext: NewSafeDialer().DialContext,
+		},
+	}
 	req, err := http.NewRequest("GET", rawURL, nil)
 	if err != nil {
 		t.Fatalf("NewRequest(%q): %v", rawURL, err)
 	}
-	_, err = httpClient.Do(req)
+	_, err = client.Do(req)
 	if err == nil {
 		t.Fatalf("expected error dialing %s, got nil", rawURL)
 	}
